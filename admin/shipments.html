@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shipments — Prime Route</title>
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#D4AF37">
+  <link rel="stylesheet" href="../css/main.css">
+</head>
+<body>
+<div class="mobile-topbar">
+  <button class="hamburger-btn" onclick="toggleSidebar()">☰</button>
+  <img src="../img/logo-full.jpg" alt="Prime Route" class="mobile-logo-img">
+  <div style="width:40px"></div>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <img src="../img/logo-full.jpg" alt="Prime Route" class="sidebar-logo-img">
+      <div class="logo-sub">Admin Panel</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Main</div>
+        <a href="dashboard.html" class="nav-item"><span class="nav-icon">◼</span> Dashboard</a>
+        <a href="shipments.html" class="nav-item active"><span class="nav-icon">📦</span> Shipments</a>
+        <a href="drivers.html"   class="nav-item"><span class="nav-icon">👥</span> Drivers</a>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Tools</div>
+        <a href="../tracking.html" class="nav-item" target="_blank"><span class="nav-icon">🔍</span> Public Tracker</a>
+        <button class="nav-item" onclick="openModal('exportModal')" style="width:100%;background:none;border:none;cursor:pointer;text-align:left"><span class="nav-icon">📊</span> Export Excel</button>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebarAvatar">A</div>
+        <div><div class="sidebar-user-name" id="sidebarName">Loading…</div><div class="sidebar-user-role">Administrator</div></div>
+      </div>
+      <button class="nav-item" id="logoutBtn" style="width:100%;background:none;border:none;cursor:pointer;text-align:left"><span class="nav-icon">⏏</span> Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div class="page-header-left"><div class="page-title">Shipments</div><div class="page-sub">Manage all deliveries</div></div>
+      <button class="btn btn-primary" onclick="openModal('createModal')">+ New Shipment</button>
+    </div>
+    <div class="page-body">
+      <div class="filter-bar">
+        <div class="search-input-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="form-control" id="searchInput" placeholder="Search tracking, recipient…">
+        </div>
+        <select class="form-control" id="statusFilter" style="max-width:160px">
+          <option value="all">All Statuses</option>
+          <option value="pending">Pending</option>
+          <option value="picked_up">Picked Up</option>
+          <option value="in_transit">In Transit</option>
+          <option value="out_for_delivery">Out for Delivery</option>
+          <option value="delivered">Delivered</option>
+          <option value="failed">Failed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" id="refreshBtn">↻ Refresh</button>
+      </div>
+      <div class="card"><div id="shipmentsBody"><div class="loading-center"><div class="spinner"></div> Loading…</div></div></div>
+    </div>
+  </main>
+</div>
+
+<!-- Create Modal -->
+<div class="modal-overlay" id="createModal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header"><div class="modal-title">New Shipment</div><button class="modal-close" onclick="closeModal('createModal')">✕</button></div>
+    <div class="modal-body">
+      <div style="font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px">Sender</div>
+      <div class="form-row cols-2">
+        <div class="form-group"><label class="form-label">Sender Name *</label><input type="text" class="form-control" id="senderName"></div>
+        <div class="form-group"><label class="form-label">Sender Phone</label><input type="text" class="form-control" id="senderPhone"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Sender Address *</label><input type="text" class="form-control" id="senderAddress"></div>
+      <div style="font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 12px">Recipient</div>
+      <div class="form-row cols-2">
+        <div class="form-group"><label class="form-label">Recipient Name *</label><input type="text" class="form-control" id="recipientName"></div>
+        <div class="form-group"><label class="form-label">Recipient Phone</label><input type="text" class="form-control" id="recipientPhone"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Recipient Address *</label><input type="text" class="form-control" id="recipientAddress"></div>
+      <div style="font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 12px">Package</div>
+      <div class="form-row cols-2">
+        <div class="form-group"><label class="form-label">Weight (kg)</label><input type="text" class="form-control" id="weight" placeholder="e.g. 2.5"></div>
+        <div class="form-group"><label class="form-label">Est. Delivery</label><input type="date" class="form-control" id="estimatedDelivery"></div>
+      </div>
+      <div class="form-row cols-2">
+        <div class="form-group"><label class="form-label">Description</label><input type="text" class="form-control" id="description" placeholder="Package contents"></div>
+        <div class="form-group"><label class="form-label">Notes</label><input type="text" class="form-control" id="notes" placeholder="Internal notes"></div>
+      </div>
+      <div id="createError" class="auth-error" style="margin-top:4px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('createModal')">Cancel</button>
+      <button class="btn btn-primary" id="createBtn" onclick="doCreate()">Create Shipment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header"><div class="modal-title">Edit Shipment — <span id="editTrackNo" style="color:var(--accent)"></span></div><button class="modal-close" onclick="closeModal('editModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-row cols-2">
+        <div class="form-group"><label class="form-label">Sender Name</label><input type="text" class="form-control" id="eSenderName"></div>
+        <div class="form-group"><label class="form-label">Sender Phone</label><input type="text" class="form-control" id="eSenderPhone"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Sender Address</label><input type="text" class="form-control" id="eSenderAddress"></div>
+      <div class="form-row cols-2">
+        <div class="form-group"><label class="form-label">Recipient Name</label><input type="text" class="form-control" id="eRecipientName"></div>
+        <div class="form-group"><label class="form-label">Recipient Phone</label><input type="text" class="form-control" id="eRecipientPhone"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Recipient Address</label><input type="text" class="form-control" id="eRecipientAddress"></div>
+      <div class="form-row cols-2">
+        <div class="form-group"><label class="form-label">Weight (kg)</label><input type="text" class="form-control" id="eWeight"></div>
+        <div class="form-group"><label class="form-label">Est. Delivery</label><input type="date" class="form-control" id="eEstimatedDelivery"></div>
+      </div>
+      <div class="form-row cols-2">
+        <div class="form-group"><label class="form-label">Description</label><input type="text" class="form-control" id="eDescription"></div>
+        <div class="form-group"><label class="form-label">Notes</label><input type="text" class="form-control" id="eNotes"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-control" id="eStatus">
+          <option value="pending">Pending</option>
+          <option value="picked_up">Picked Up</option>
+          <option value="in_transit">In Transit</option>
+          <option value="out_for_delivery">Out for Delivery</option>
+          <option value="delivered">Delivered</option>
+          <option value="failed">Failed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div id="editError" class="auth-error"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('editModal')">Cancel</button>
+      <button class="btn btn-primary" id="editBtn" onclick="doEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Assign Driver Modal -->
+<div class="modal-overlay" id="assignModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header"><div class="modal-title">Assign Driver</div><button class="modal-close" onclick="closeModal('assignModal')">✕</button></div>
+    <div class="modal-body">
+      <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px">Shipment <strong id="assignTrackNo" style="color:var(--accent)"></strong></p>
+      <div class="form-group"><label class="form-label">Select Driver *</label><select class="form-control" id="driverSelect"><option value="">Loading…</option></select></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('assignModal')">Cancel</button>
+      <button class="btn btn-primary" id="assignBtn" onclick="doAssign()">Assign Driver</button>
+    </div>
+  </div>
+</div>
+
+<!-- Status Modal -->
+<div class="modal-overlay" id="statusModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header"><div class="modal-title">Update Status</div><button class="modal-close" onclick="closeModal('statusModal')">✕</button></div>
+    <div class="modal-body">
+      <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px">Shipment <strong id="statusTrackNo" style="color:var(--accent)"></strong></p>
+      <div class="form-group"><label class="form-label">New Status *</label>
+        <select class="form-control" id="newStatusSelect">
+          <option value="pending">Pending</option>
+          <option value="picked_up">Picked Up</option>
+          <option value="in_transit">In Transit</option>
+          <option value="out_for_delivery">Out for Delivery</option>
+          <option value="delivered">Delivered</option>
+          <option value="failed">Failed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Note (optional)</label><input type="text" class="form-control" id="statusNote" placeholder="e.g. Arrived at warehouse"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('statusModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="doUpdateStatus()">Update</button>
+    </div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-header"><div class="modal-title">Shipment Details</div><button class="modal-close" onclick="closeModal('detailModal')">✕</button></div>
+    <div class="modal-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- Excel Export Modal -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header"><div class="modal-title">Export to Excel</div><button class="modal-close" onclick="closeModal('exportModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">From Date *</label><input type="date" class="form-control" id="exportFrom"></div>
+      <div class="form-group"><label class="form-label">To Date *</label><input type="date" class="form-control" id="exportTo"></div>
+      <div id="exportError" class="auth-error"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('exportModal')">Cancel</button>
+      <button class="btn btn-primary" id="exportBtn" onclick="doExport()">Download Excel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script type="module">
+import { requireAuth, logout }                         from '../js/auth.js';
+import { getShipments, getShipmentsByDateRange,
+         createShipment, assignDriver, updateShipment,
+         updateShipmentStatus, deleteShipment }        from '../js/shipments.js';
+import { getDrivers }                                  from '../js/admin.js';
+import { openModal, closeModal, showToast,
+         statusBadge, formatDateTime, formatRelativeTime,
+         debounce, avatar }                            from '../js/utils.js';
+
+window.openModal = openModal; window.closeModal = closeModal;
+window.toggleSidebar = () => { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('visible'); };
+window.closeSidebar  = () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('visible'); };
+
+const { userData } = await requireAuth('admin');
+document.getElementById('sidebarName').textContent   = userData.name || userData.email;
+document.getElementById('sidebarAvatar').textContent = avatar(userData.name || userData.email);
+document.getElementById('logoutBtn').addEventListener('click', () => logout());
+document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+let allShipments = [];
+let currentAssignId = null;
+let currentStatusId = null;
+let currentEditId   = null;
+let drivers = [];
+
+async function loadShipments() {
+  const search = document.getElementById('searchInput').value;
+  const status = document.getElementById('statusFilter').value;
+  document.getElementById('shipmentsBody').innerHTML = '<div class="loading-center"><div class="spinner"></div> Loading…</div>';
+  try {
+    allShipments = await getShipments({ statusFilter: status, search });
+    renderTable(allShipments);
+  } catch(e) {
+    document.getElementById('shipmentsBody').innerHTML = `<div class="empty-state"><div class="empty-title">Failed to load</div><div class="empty-sub">${e.message}</div></div>`;
+  }
+}
+
+function renderTable(data) {
+  if (!data.length) {
+    document.getElementById('shipmentsBody').innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">No shipments found</div><div class="empty-sub">Try a different filter or create a new shipment.</div></div>`;
+    return;
+  }
+  document.getElementById('shipmentsBody').innerHTML = `
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tracking #</th><th>Recipient</th><th>Sender</th><th>Status</th><th>Driver</th><th>Created</th><th>Actions</th></tr></thead>
+      <tbody>${data.map(s => `<tr>
+        <td class="td-mono">${s.trackingNumber}</td>
+        <td><div style="font-weight:500">${s.recipientName}</div><div style="font-size:11px;color:var(--text-muted)">${s.recipientAddress}</div></td>
+        <td style="color:var(--text-muted);font-size:12px">${s.senderName}</td>
+        <td>${statusBadge(s.status)}</td>
+        <td style="color:var(--text-muted);font-size:12px">${s.driverName || '<span style="color:var(--text-faint)">Unassigned</span>'}</td>
+        <td style="color:var(--text-muted);font-size:12px;white-space:nowrap">${formatRelativeTime(s.createdAt)}</td>
+        <td><div style="display:flex;gap:4px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="viewDetail('${s.id}')">View</button>
+          <button class="btn btn-ghost btn-sm" onclick="openEdit('${s.id}')">Edit</button>
+          <button class="btn btn-ghost btn-sm" onclick="openAssign('${s.id}','${s.trackingNumber}')">Assign</button>
+          <button class="btn btn-ghost btn-sm" onclick="openStatus('${s.id}','${s.trackingNumber}','${s.status}')">Status</button>
+          <button class="btn btn-danger btn-sm" onclick="doDelete('${s.id}','${s.trackingNumber}')">✕</button>
+        </div></td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    <div style="padding:10px 14px;font-size:12px;color:var(--text-faint);border-top:1px solid var(--border)">${data.length} shipment${data.length!==1?'s':''}</div>`;
+}
+
+async function ensureDrivers() {
+  if (!drivers.length) drivers = await getDrivers();
+  const sel = document.getElementById('driverSelect');
+  sel.innerHTML = drivers.length
+    ? `<option value="">Select a driver…</option>` + drivers.map(d => `<option value="${d.id}">${d.name}</option>`).join('')
+    : `<option value="">No drivers found.</option>`;
+}
+
+// ── Edit ──
+window.openEdit = (id) => {
+  const s = allShipments.find(x => x.id === id);
+  if (!s) return;
+  currentEditId = id;
+  document.getElementById('editTrackNo').textContent           = s.trackingNumber;
+  document.getElementById('eSenderName').value                 = s.senderName       || '';
+  document.getElementById('eSenderPhone').value                = s.senderPhone      || '';
+  document.getElementById('eSenderAddress').value              = s.senderAddress    || '';
+  document.getElementById('eRecipientName').value              = s.recipientName    || '';
+  document.getElementById('eRecipientPhone').value             = s.recipientPhone   || '';
+  document.getElementById('eRecipientAddress').value           = s.recipientAddress || '';
+  document.getElementById('eWeight').value                     = s.weight           || '';
+  document.getElementById('eEstimatedDelivery').value          = s.estimatedDelivery|| '';
+  document.getElementById('eDescription').value                = s.description      || '';
+  document.getElementById('eNotes').value                      = s.notes            || '';
+  document.getElementById('eStatus').value                     = s.status;
+  document.getElementById('editError').style.display = 'none';
+  openModal('editModal');
+};
+
+window.doEdit = async () => {
+  const errEl = document.getElementById('editError');
+  errEl.style.display = 'none';
+  const btn = document.getElementById('editBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Saving…';
+  try {
+    await updateShipment(currentEditId, {
+      senderName:       document.getElementById('eSenderName').value.trim(),
+      senderPhone:      document.getElementById('eSenderPhone').value.trim(),
+      senderAddress:    document.getElementById('eSenderAddress').value.trim(),
+      recipientName:    document.getElementById('eRecipientName').value.trim(),
+      recipientPhone:   document.getElementById('eRecipientPhone').value.trim(),
+      recipientAddress: document.getElementById('eRecipientAddress').value.trim(),
+      weight:           document.getElementById('eWeight').value.trim(),
+      estimatedDelivery:document.getElementById('eEstimatedDelivery').value,
+      description:      document.getElementById('eDescription').value.trim(),
+      notes:            document.getElementById('eNotes').value.trim(),
+      status:           document.getElementById('eStatus').value,
+    });
+    showToast('Shipment updated', 'success');
+    closeModal('editModal');
+    loadShipments();
+  } catch(e) { errEl.textContent = e.message; errEl.style.display = 'block'; }
+  finally { btn.disabled = false; btn.textContent = 'Save Changes'; }
+};
+
+// ── Assign ──
+window.openAssign = async (id, trackNo) => {
+  currentAssignId = id;
+  document.getElementById('assignTrackNo').textContent = trackNo;
+  await ensureDrivers();
+  openModal('assignModal');
+};
+window.doAssign = async () => {
+  const sel = document.getElementById('driverSelect');
+  if (!sel.value) { showToast('Please select a driver', 'warning'); return; }
+  const driver = drivers.find(d => d.id === sel.value);
+  const btn = document.getElementById('assignBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    await assignDriver(currentAssignId, sel.value, driver.name);
+    showToast('Driver assigned', 'success');
+    closeModal('assignModal'); loadShipments();
+  } catch(e) { showToast('Error: ' + e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Assign Driver'; }
+};
+
+// ── Status ──
+window.openStatus = (id, trackNo, curStatus) => {
+  currentStatusId = id;
+  document.getElementById('statusTrackNo').textContent = trackNo;
+  document.getElementById('newStatusSelect').value = curStatus;
+  openModal('statusModal');
+};
+window.doUpdateStatus = async () => {
+  try {
+    await updateShipmentStatus(currentStatusId, document.getElementById('newStatusSelect').value, document.getElementById('statusNote').value.trim());
+    showToast('Status updated', 'success');
+    closeModal('statusModal'); loadShipments();
+  } catch(e) { showToast('Error: ' + e.message, 'error'); }
+};
+
+// ── Detail ──
+window.viewDetail = (id) => {
+  const s = allShipments.find(x => x.id === id);
+  if (!s) return;
+  const events = [...(s.events || [])].reverse();
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-panel">
+      <div class="detail-row"><div class="detail-label">Tracking #</div><div class="detail-value td-mono">${s.trackingNumber}</div></div>
+      <div class="detail-row"><div class="detail-label">Status</div><div class="detail-value">${statusBadge(s.status)}</div></div>
+      <div class="detail-row"><div class="detail-label">Sender</div><div class="detail-value"><strong>${s.senderName}</strong><br><span style="color:var(--text-muted)">${s.senderAddress}</span>${s.senderPhone?`<br>${s.senderPhone}`:''}</div></div>
+      <div class="detail-row"><div class="detail-label">Recipient</div><div class="detail-value"><strong>${s.recipientName}</strong><br><span style="color:var(--text-muted)">${s.recipientAddress}</span>${s.recipientPhone?`<br>${s.recipientPhone}`:''}</div></div>
+      ${s.weight?`<div class="detail-row"><div class="detail-label">Weight</div><div class="detail-value">${s.weight} kg</div></div>`:''}
+      ${s.description?`<div class="detail-row"><div class="detail-label">Description</div><div class="detail-value">${s.description}</div></div>`:''}
+      ${s.estimatedDelivery?`<div class="detail-row"><div class="detail-label">Est. Delivery</div><div class="detail-value">${s.estimatedDelivery}</div></div>`:''}
+      <div class="detail-row"><div class="detail-label">Driver</div><div class="detail-value">${s.driverName||'<span style="color:var(--text-faint)">Unassigned</span>'}</div></div>
+      ${s.notes?`<div class="detail-row"><div class="detail-label">Notes</div><div class="detail-value">${s.notes}</div></div>`:''}
+    </div>
+    ${events.length?`<div style="margin-top:20px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px">Activity</div>
+    <div class="detail-panel">${events.map(e=>`<div class="detail-row"><div class="detail-label">${formatDateTime(e.timestamp)}</div><div class="detail-value">${statusBadge(e.status)}<span style="margin-left:6px;font-size:12px;color:var(--text-muted)">${e.note||''}</span></div></div>`).join('')}</div>`:''}`;
+  openModal('detailModal');
+};
+
+// ── Delete ──
+window.doDelete = async (id, trackNo) => {
+  if (!confirm(`Delete shipment ${trackNo}? This cannot be undone.`)) return;
+  try { await deleteShipment(id); showToast('Deleted', 'success'); loadShipments(); }
+  catch(e) { showToast('Error: ' + e.message, 'error'); }
+};
+
+// ── Create ──
+window.doCreate = async () => {
+  const errEl = document.getElementById('createError');
+  errEl.style.display = 'none';
+  const btn = document.getElementById('createBtn');
+  const data = {
+    senderName:       document.getElementById('senderName').value.trim(),
+    senderPhone:      document.getElementById('senderPhone').value.trim(),
+    senderAddress:    document.getElementById('senderAddress').value.trim(),
+    recipientName:    document.getElementById('recipientName').value.trim(),
+    recipientPhone:   document.getElementById('recipientPhone').value.trim(),
+    recipientAddress: document.getElementById('recipientAddress').value.trim(),
+    weight:           document.getElementById('weight').value.trim(),
+    estimatedDelivery:document.getElementById('estimatedDelivery').value,
+    description:      document.getElementById('description').value.trim(),
+    notes:            document.getElementById('notes').value.trim(),
+  };
+  if (!data.senderName || !data.senderAddress || !data.recipientName || !data.recipientAddress) {
+    errEl.textContent = 'Please fill in all required fields.'; errEl.style.display = 'block'; return;
+  }
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Creating…';
+  try {
+    const created = await createShipment(data);
+    showToast(`Created: ${created.trackingNumber}`, 'success');
+    closeModal('createModal');
+    document.getElementById('createModal').querySelectorAll('input').forEach(i => i.value = '');
+    loadShipments();
+  } catch(e) { errEl.textContent = 'Error: ' + e.message; errEl.style.display = 'block'; }
+  finally { btn.disabled = false; btn.textContent = 'Create Shipment'; }
+};
+
+// ── Excel Export ──
+// Set default dates
+const today = new Date().toISOString().split('T')[0];
+const month = new Date(new Date().setDate(1)).toISOString().split('T')[0];
+document.getElementById('exportFrom').value = month;
+document.getElementById('exportTo').value   = today;
+
+window.doExport = async () => {
+  const errEl = document.getElementById('exportError');
+  errEl.style.display = 'none';
+  const from = document.getElementById('exportFrom').value;
+  const to   = document.getElementById('exportTo').value;
+  if (!from || !to) { errEl.textContent = 'Please select both dates.'; errEl.style.display = 'block'; return; }
+  const btn = document.getElementById('exportBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Generating…';
+  try {
+    const rows = await getShipmentsByDateRange(from, to);
+    if (!rows.length) { errEl.textContent = 'No shipments in that date range.'; errEl.style.display = 'block'; return; }
+    const wsData = [
+      ['Tracking #','Status','Sender','Sender Address','Sender Phone','Recipient','Recipient Address','Recipient Phone','Weight (kg)','Description','Driver','Notes','Est. Delivery','Created'],
+      ...rows.map(s => [
+        s.trackingNumber, s.status,
+        s.senderName, s.senderAddress, s.senderPhone,
+        s.recipientName, s.recipientAddress, s.recipientPhone,
+        s.weight, s.description, s.driverName||'', s.notes,
+        s.estimatedDelivery,
+        s.createdAt?.toDate ? s.createdAt.toDate().toLocaleString() : ''
+      ])
+    ];
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    XLSX.utils.book_append_sheet(wb, ws, 'Shipments');
+    XLSX.writeFile(wb, `PrimeRoute_${from}_to_${to}.xlsx`);
+    showToast(`Exported ${rows.length} shipments`, 'success');
+    closeModal('exportModal');
+  } catch(e) { errEl.textContent = e.message; errEl.style.display = 'block'; }
+  finally { btn.disabled = false; btn.textContent = 'Download Excel'; }
+};
+
+document.getElementById('searchInput').addEventListener('input', debounce(() => loadShipments(), 400));
+document.getElementById('statusFilter').addEventListener('change', loadShipments);
+document.getElementById('refreshBtn').addEventListener('click', loadShipments);
+
+loadShipments();
+</script>
+</body>
+</html>

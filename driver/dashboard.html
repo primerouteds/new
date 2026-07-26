@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Deliveries — Prime Route</title>
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#D4AF37">
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    .driver-header { background:var(--surface); border-bottom:1px solid var(--border); padding:14px 16px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; }
+    .driver-logo { height:28px; width:auto; }
+    .driver-menu-btn { background:none; border:none; color:var(--text); font-size:22px; cursor:pointer; width:40px; height:40px; display:flex; align-items:center; justify-content:center; border-radius:var(--radius); }
+    .driver-menu-btn:hover { background:var(--surface-2); }
+    .driver-page { max-width:640px; margin:0 auto; padding:16px; }
+    .driver-greeting { font-size:20px; font-weight:700; margin-bottom:4px; }
+    .driver-sub { font-size:13px; color:var(--text-muted); margin-bottom:20px; }
+    .mini-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:20px; }
+    .mini-stat { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:14px 12px; text-align:center; }
+    .mini-stat .ms-val { font-size:24px; font-weight:700; }
+    .mini-stat .ms-lbl { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--text-muted); margin-top:2px; }
+    .delivery-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:16px; margin-bottom:12px; transition:border-color 0.15s; }
+    .delivery-card:hover { border-color:var(--border-2); }
+    .delivery-card.done { opacity:.55; }
+    .dc-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .dc-tracking { font-family:monospace; font-size:13px; color:var(--accent); font-weight:600; }
+    .dc-body { margin-bottom:12px; }
+    .dc-recipient { font-size:15px; font-weight:600; margin-bottom:2px; }
+    .dc-address { font-size:13px; color:var(--text-muted); line-height:1.4; }
+    .dc-phone { font-size:13px; color:var(--accent); margin-top:4px; text-decoration:none; display:inline-flex; align-items:center; gap:4px; }
+    .dc-actions { display:flex; gap:8px; }
+    /* Slide-up user sheet */
+    .user-sheet-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:200; display:none; }
+    .user-sheet-overlay.open { display:block; }
+    .user-sheet { position:fixed; bottom:0; left:0; right:0; background:var(--surface); border-radius:var(--radius-xl) var(--radius-xl) 0 0; border-top:1px solid var(--border-2); padding:24px 20px 40px; z-index:201; transform:translateY(100%); transition:transform 0.3s ease; }
+    .user-sheet-overlay.open .user-sheet { transform:translateY(0); }
+    .sheet-handle { width:40px; height:4px; background:var(--border-2); border-radius:2px; margin:0 auto 20px; }
+  </style>
+</head>
+<body>
+
+<!-- Sticky driver header -->
+<div class="driver-header">
+  <img src="../img/logo-full.jpg" alt="Prime Route" class="driver-logo">
+  <button class="driver-menu-btn" onclick="openUserSheet()" title="Menu">👤</button>
+</div>
+
+<!-- User / sign-out sheet -->
+<div class="user-sheet-overlay" id="userSheetOverlay" onclick="closeUserSheet()">
+  <div class="user-sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
+      <div class="sidebar-avatar" style="width:48px;height:48px;font-size:20px" id="sheetAvatar">D</div>
+      <div>
+        <div style="font-size:16px;font-weight:600" id="sheetName">Loading…</div>
+        <div style="font-size:12px;color:var(--text-muted)">Driver</div>
+      </div>
+    </div>
+    <button class="btn btn-danger" style="width:100%" onclick="doLogout()">Sign Out</button>
+  </div>
+</div>
+
+<!-- Page content -->
+<div class="driver-page">
+  <div class="driver-greeting" id="driverGreeting">Good day</div>
+  <div class="driver-sub" id="driverSub">Your deliveries for today</div>
+
+  <!-- Stats -->
+  <div class="mini-stats">
+    <div class="mini-stat"><div class="ms-val" id="statTotal">—</div><div class="ms-lbl">Assigned</div></div>
+    <div class="mini-stat"><div class="ms-val" id="statActive" style="color:var(--status-in-transit)">—</div><div class="ms-lbl">Active</div></div>
+    <div class="mini-stat"><div class="ms-val" id="statDelivered" style="color:var(--status-delivered)">—</div><div class="ms-lbl">Done</div></div>
+  </div>
+
+  <!-- Filter -->
+  <div style="display:flex;gap:8px;margin-bottom:16px">
+    <select class="form-control" id="statusFilter" style="flex:1">
+      <option value="all">All Shipments</option>
+      <option value="picked_up">Picked Up</option>
+      <option value="in_transit">In Transit</option>
+      <option value="out_for_delivery">Out for Delivery</option>
+      <option value="delivered">Delivered</option>
+      <option value="failed">Failed</option>
+    </select>
+    <button class="btn btn-secondary btn-sm" id="refreshBtn">↻</button>
+  </div>
+
+  <!-- Delivery cards -->
+  <div id="deliveriesBody"><div class="loading-center"><div class="spinner"></div> Loading…</div></div>
+</div>
+
+<!-- Update Status Modal -->
+<div class="modal-overlay" id="updateModal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header"><div class="modal-title">Update Status</div><button class="modal-close" onclick="closeModal('updateModal')">✕</button></div>
+    <div class="modal-body">
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">Shipment</div>
+        <div class="td-mono" style="font-size:15px" id="updateTrackNo"></div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px" id="updateRecipient"></div>
+      </div>
+      <div class="form-group"><label class="form-label">New Status *</label>
+        <select class="form-control" id="newStatus">
+          <option value="in_transit">In Transit</option>
+          <option value="out_for_delivery">Out for Delivery</option>
+          <option value="delivered">Delivered ✓</option>
+          <option value="failed">Failed / Attempted</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Note (optional)</label><input type="text" class="form-control" id="updateNote" placeholder="e.g. Left at front door"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('updateModal')">Cancel</button>
+      <button class="btn btn-primary" id="updateBtn" onclick="doUpdate()">Update</button>
+    </div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header"><div class="modal-title">Shipment Details</div><button class="modal-close" onclick="closeModal('detailModal')">✕</button></div>
+    <div class="modal-body" id="detailBody"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script type="module">
+import { requireAuth, logout }                        from '../js/auth.js';
+import { getDriverShipments, updateDeliveryStatus,
+         getDriverStats }                             from '../js/driver.js';
+import { openModal, closeModal, showToast,
+         statusBadge, formatDateTime, formatRelativeTime,
+         avatar, STATUS_LABELS }                      from '../js/utils.js';
+
+window.openModal = openModal; window.closeModal = closeModal;
+
+const { user, userData } = await requireAuth('driver');
+const firstName = (userData.name || 'Driver').split(' ')[0];
+
+// Header / sheet
+document.getElementById('sheetName').textContent   = userData.name;
+document.getElementById('sheetAvatar').textContent = avatar(userData.name);
+const h = new Date().getHours();
+document.getElementById('driverGreeting').textContent = `Good ${h<12?'morning':h<18?'afternoon':'evening'}, ${firstName}`;
+document.getElementById('driverSub').textContent = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+
+window.openUserSheet  = () => document.getElementById('userSheetOverlay').classList.add('open');
+window.closeUserSheet = () => document.getElementById('userSheetOverlay').classList.remove('open');
+window.doLogout = () => logout();
+
+document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+let shipments = [];
+let currentUpdateId = null;
+
+async function loadStats() {
+  const stats = await getDriverStats(user.uid);
+  document.getElementById('statTotal').textContent     = stats.total;
+  document.getElementById('statActive').textContent    = stats.active;
+  document.getElementById('statDelivered').textContent = stats.delivered;
+}
+
+async function loadDeliveries() {
+  const body   = document.getElementById('deliveriesBody');
+  const filter = document.getElementById('statusFilter').value;
+  body.innerHTML = '<div class="loading-center"><div class="spinner"></div></div>';
+  try {
+    shipments = await getDriverShipments(user.uid, filter);
+    if (!shipments.length) {
+      body.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">No deliveries</div><div class="empty-sub">Your admin will assign deliveries to you.</div></div>`;
+      return;
+    }
+    const sorted = [...shipments].sort((a,b) => {
+      const order = ['out_for_delivery','in_transit','picked_up','pending','delivered','failed','cancelled'];
+      return order.indexOf(a.status) - order.indexOf(b.status);
+    });
+    body.innerHTML = sorted.map(s => {
+      const done = ['delivered','failed','cancelled'].includes(s.status);
+      return `<div class="delivery-card ${done?'done':''}">
+        <div class="dc-top">
+          <span class="dc-tracking">${s.trackingNumber}</span>
+          ${statusBadge(s.status)}
+        </div>
+        <div class="dc-body">
+          <div class="dc-recipient">${s.recipientName}</div>
+          <div class="dc-address">${s.recipientAddress}</div>
+          ${s.recipientPhone?`<a href="tel:${s.recipientPhone}" class="dc-phone">📞 ${s.recipientPhone}</a>`:''}
+          ${s.estimatedDelivery?`<div style="font-size:11px;color:var(--text-muted);margin-top:6px">🗓 Est: ${s.estimatedDelivery}</div>`:''}
+        </div>
+        <div class="dc-actions">
+          ${!done?`<button class="btn btn-primary btn-sm" style="flex:1" onclick="openUpdate('${s.id}','${s.trackingNumber}','${s.recipientName.replace(/'/g,"\\'")}')">Update Status</button>`:''}
+          <button class="btn btn-ghost btn-sm" ${!done?'':'style="flex:1"'} onclick="viewDetail('${s.id}')">Details</button>
+        </div>
+      </div>`;
+    }).join('') + `<div style="margin-top:8px;font-size:12px;color:var(--text-faint);text-align:center">${shipments.length} delivery record${shipments.length!==1?'s':''}</div>`;
+  } catch(e) {
+    body.innerHTML = `<div class="empty-state"><div class="empty-title">Error</div><div class="empty-sub">${e.message}</div></div>`;
+  }
+}
+
+window.openUpdate = (id, trackNo, recipient) => {
+  currentUpdateId = id;
+  document.getElementById('updateTrackNo').textContent   = trackNo;
+  document.getElementById('updateRecipient').textContent = recipient;
+  const s = shipments.find(x => x.id === id);
+  if (s) {
+    const nextMap = { picked_up:'in_transit', in_transit:'out_for_delivery', out_for_delivery:'delivered' };
+    document.getElementById('newStatus').value = nextMap[s.status] || 'delivered';
+  }
+  openModal('updateModal');
+};
+
+window.doUpdate = async () => {
+  const status = document.getElementById('newStatus').value;
+  const note   = document.getElementById('updateNote').value.trim();
+  const btn    = document.getElementById('updateBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    await updateDeliveryStatus(currentUpdateId, user.uid, status, note);
+    showToast(`Status: ${STATUS_LABELS[status]}`, 'success');
+    closeModal('updateModal');
+    document.getElementById('updateNote').value = '';
+    loadDeliveries(); loadStats();
+  } catch(e) { showToast('Error: ' + e.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Update'; }
+};
+
+window.viewDetail = (id) => {
+  const s = shipments.find(x => x.id === id);
+  if (!s) return;
+  const events = [...(s.events||[])].reverse();
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-panel">
+      <div class="detail-row"><div class="detail-label">Tracking #</div><div class="detail-value td-mono">${s.trackingNumber}</div></div>
+      <div class="detail-row"><div class="detail-label">Status</div><div class="detail-value">${statusBadge(s.status)}</div></div>
+      <div class="detail-row"><div class="detail-label">Recipient</div><div class="detail-value"><strong>${s.recipientName}</strong><br><span style="color:var(--text-muted)">${s.recipientAddress}</span>${s.recipientPhone?`<br><a href="tel:${s.recipientPhone}" style="color:var(--accent)">📞 ${s.recipientPhone}</a>`:''}</div></div>
+      <div class="detail-row"><div class="detail-label">From</div><div class="detail-value">${s.senderName}<br><span style="color:var(--text-muted)">${s.senderAddress}</span></div></div>
+      ${s.weight?`<div class="detail-row"><div class="detail-label">Weight</div><div class="detail-value">${s.weight} kg</div></div>`:''}
+      ${s.description?`<div class="detail-row"><div class="detail-label">Contents</div><div class="detail-value">${s.description}</div></div>`:''}
+      ${s.estimatedDelivery?`<div class="detail-row"><div class="detail-label">Est. Delivery</div><div class="detail-value">${s.estimatedDelivery}</div></div>`:''}
+      ${s.notes?`<div class="detail-row"><div class="detail-label">Notes</div><div class="detail-value">${s.notes}</div></div>`:''}
+    </div>
+    ${events.length?`<div style="margin-top:20px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px">History</div>
+    <div class="detail-panel">${events.map(e=>`<div class="detail-row"><div class="detail-label">${formatDateTime(e.timestamp)}</div><div class="detail-value">${statusBadge(e.status)}<span style="margin-left:6px;font-size:12px;color:var(--text-muted)">${e.note||''}</span></div></div>`).join('')}</div>`:''}`;
+  openModal('detailModal');
+};
+
+document.getElementById('statusFilter').addEventListener('change', loadDeliveries);
+document.getElementById('refreshBtn').addEventListener('click', () => { loadDeliveries(); loadStats(); });
+
+loadStats();
+loadDeliveries();
+</script>
+</body>
+</html>

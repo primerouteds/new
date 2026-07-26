@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drivers — Prime Route</title>
+  <link rel="manifest" href="../manifest.json">
+  <meta name="theme-color" content="#D4AF37">
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    .pin-row-create { display:flex; gap:10px; }
+    .pin-create { width:50px; height:54px; background:var(--surface-2); border:2px solid var(--border-2); border-radius:var(--radius); color:var(--text); font-size:20px; font-weight:700; text-align:center; outline:none; transition:border-color 0.15s; }
+    .pin-create:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-dim); }
+  </style>
+</head>
+<body>
+<div class="mobile-topbar">
+  <button class="hamburger-btn" onclick="toggleSidebar()">☰</button>
+  <img src="../img/logo-full.jpg" alt="Prime Route" class="mobile-logo-img">
+  <div style="width:40px"></div>
+</div>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <img src="../img/logo-full.jpg" alt="Prime Route" class="sidebar-logo-img">
+      <div class="logo-sub">Admin Panel</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Main</div>
+        <a href="dashboard.html" class="nav-item"><span class="nav-icon">◼</span> Dashboard</a>
+        <a href="shipments.html" class="nav-item"><span class="nav-icon">📦</span> Shipments</a>
+        <a href="drivers.html"   class="nav-item active"><span class="nav-icon">👥</span> Drivers</a>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-label">Tools</div>
+        <a href="../tracking.html" class="nav-item" target="_blank"><span class="nav-icon">🔍</span> Public Tracker</a>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebarAvatar">A</div>
+        <div><div class="sidebar-user-name" id="sidebarName">Loading…</div><div class="sidebar-user-role">Administrator</div></div>
+      </div>
+      <button class="nav-item" id="logoutBtn" style="width:100%;background:none;border:none;cursor:pointer;text-align:left"><span class="nav-icon">⏏</span> Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div class="page-header-left"><div class="page-title">Drivers</div><div class="page-sub">Manage your delivery team</div></div>
+      <button class="btn btn-primary" onclick="openModal('addDriverModal')">+ Add Driver</button>
+    </div>
+    <div class="page-body">
+      <div class="card"><div id="driversBody"><div class="loading-center"><div class="spinner"></div> Loading…</div></div></div>
+    </div>
+  </main>
+</div>
+
+<!-- Add Driver Modal -->
+<div class="modal-overlay" id="addDriverModal">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header">
+      <div class="modal-title">Add Driver</div>
+      <button class="modal-close" onclick="closeModal('addDriverModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.2);border-radius:var(--radius);padding:12px 14px;font-size:12px;color:var(--text-muted);margin-bottom:20px">
+        🚚 Drivers log in with their <strong>name</strong> and <strong>6-digit PIN</strong> — no email needed.<br>
+        <span style="opacity:.7;display:block;margin-top:4px">⚠ Creating a driver will sign you out temporarily. Sign back in afterwards.</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input type="text" class="form-control" id="driverName" placeholder="Driver's full name" style="font-size:15px">
+        <div class="form-hint">Driver must type this name exactly when signing in (case-sensitive).</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">6-Digit PIN *</label>
+        <div class="pin-row-create">
+          <input class="pin-create" id="cp0" type="text" inputmode="numeric" maxlength="1" autocomplete="off" placeholder="•">
+          <input class="pin-create" id="cp1" type="text" inputmode="numeric" maxlength="1" autocomplete="off" placeholder="•">
+          <input class="pin-create" id="cp2" type="text" inputmode="numeric" maxlength="1" autocomplete="off" placeholder="•">
+          <input class="pin-create" id="cp3" type="text" inputmode="numeric" maxlength="1" autocomplete="off" placeholder="•">
+          <input class="pin-create" id="cp4" type="text" inputmode="numeric" maxlength="1" autocomplete="off" placeholder="•">
+          <input class="pin-create" id="cp5" type="text" inputmode="numeric" maxlength="1" autocomplete="off" placeholder="•">
+        </div>
+        <div class="form-hint">Share this PIN privately. It cannot be recovered after creation.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone (optional)</label>
+        <input type="tel" class="form-control" id="driverPhone" placeholder="+971 56 000 0000">
+      </div>
+      <div id="addDriverError" class="auth-error"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addDriverModal')">Cancel</button>
+      <button class="btn btn-primary" id="addDriverBtn" onclick="doAddDriver()">Create Driver</button>
+    </div>
+  </div>
+</div>
+
+<!-- Driver Shipments Modal -->
+<div class="modal-overlay" id="driverShipmentsModal">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-header">
+      <div class="modal-title">Shipments — <span id="driverShipmentsName" style="color:var(--accent)"></span></div>
+      <button class="modal-close" onclick="closeModal('driverShipmentsModal')">✕</button>
+    </div>
+    <div class="modal-body" id="driverShipmentsBody"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script type="module">
+import { requireAuth, logout }             from '../js/auth.js';
+import { getDrivers, createDriverAccount } from '../js/admin.js';
+import { getShipments }                    from '../js/shipments.js';
+import { openModal, closeModal, showToast,
+         statusBadge, avatar }             from '../js/utils.js';
+
+window.openModal = openModal; window.closeModal = closeModal;
+window.toggleSidebar = () => { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('visible'); };
+window.closeSidebar  = () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('visible'); };
+
+const { userData } = await requireAuth('admin');
+document.getElementById('sidebarName').textContent   = userData.name || userData.email;
+document.getElementById('sidebarAvatar').textContent = avatar(userData.name || userData.email);
+document.getElementById('logoutBtn').addEventListener('click', () => logout());
+document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+// PIN auto-advance
+const cpins = [0,1,2,3,4,5].map(i => document.getElementById(`cp${i}`));
+cpins.forEach((el, i) => {
+  el.addEventListener('input', () => { el.value = el.value.replace(/\D/,''); if (el.value && i < 5) cpins[i+1].focus(); });
+  el.addEventListener('keydown', e => { if (e.key === 'Backspace' && !el.value && i > 0) cpins[i-1].focus(); });
+});
+const getCreatePin = () => cpins.map(d => d.value).join('');
+
+async function loadDrivers() {
+  const body = document.getElementById('driversBody');
+  try {
+    const drivers = await getDrivers();
+    if (!drivers.length) {
+      body.innerHTML = `<div class="empty-state"><div class="empty-icon">👤</div><div class="empty-title">No drivers yet</div><div class="empty-sub">Add your first driver to start assigning shipments.</div><button class="btn btn-primary" style="margin-top:8px" onclick="openModal('addDriverModal')">Add Driver</button></div>`;
+      return;
+    }
+    body.innerHTML = `<div class="table-wrap"><table>
+      <thead><tr><th>Driver</th><th>Phone</th><th>Login Method</th><th>Actions</th></tr></thead>
+      <tbody>${drivers.map(d => `<tr>
+        <td><div style="display:flex;align-items:center;gap:10px">
+          <div class="sidebar-avatar" style="width:36px;height:36px;font-size:14px">${avatar(d.name)}</div>
+          <div><div style="font-weight:600">${d.name}</div><span class="badge badge-driver" style="margin-top:2px">Driver</span></div>
+        </div></td>
+        <td style="color:var(--text-muted)">${d.phone || '—'}</td>
+        <td style="font-size:12px;color:var(--text-faint)">Name + PIN</td>
+        <td><button class="btn btn-ghost btn-sm" onclick="viewDriverShipments('${d.id}','${d.name.replace(/'/g,"\\'")}')">View Shipments</button></td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    <div style="padding:10px 14px;font-size:12px;color:var(--text-faint);border-top:1px solid var(--border)">${drivers.length} driver${drivers.length !== 1 ? 's' : ''}</div>`;
+  } catch(e) {
+    body.innerHTML = `<div class="empty-state"><div class="empty-title">Error loading drivers</div><div class="empty-sub">${e.message}</div></div>`;
+  }
+}
+
+window.viewDriverShipments = async (driverId, driverName) => {
+  document.getElementById('driverShipmentsName').textContent = driverName;
+  document.getElementById('driverShipmentsBody').innerHTML = '<div class="loading-center"><div class="spinner"></div></div>';
+  openModal('driverShipmentsModal');
+  try {
+    const shipments = await getShipments({ driverId });
+    document.getElementById('driverShipmentsBody').innerHTML = !shipments.length
+      ? `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">No shipments assigned</div></div>`
+      : `<div class="table-wrap"><table><thead><tr><th>Tracking #</th><th>Recipient</th><th>Status</th></tr></thead><tbody>
+          ${shipments.map(s => `<tr><td class="td-mono">${s.trackingNumber}</td><td><div style="font-weight:500">${s.recipientName}</div><div style="font-size:11px;color:var(--text-muted)">${s.recipientAddress}</div></td><td>${statusBadge(s.status)}</td></tr>`).join('')}
+         </tbody></table></div>`;
+  } catch(e) {
+    document.getElementById('driverShipmentsBody').innerHTML = `<p style="color:var(--danger);padding:20px">${e.message}</p>`;
+  }
+};
+
+window.doAddDriver = async () => {
+  const errEl = document.getElementById('addDriverError');
+  errEl.style.display = 'none';
+  const name  = document.getElementById('driverName').value.trim();
+  const pin   = getCreatePin();
+  const phone = document.getElementById('driverPhone').value.trim();
+  if (!name)          { errEl.textContent = 'Name is required.';            errEl.style.display = 'block'; return; }
+  if (pin.length < 6) { errEl.textContent = 'Please enter a full 6-digit PIN.'; errEl.style.display = 'block'; cpins[0].focus(); return; }
+  const btn = document.getElementById('addDriverBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Creating…';
+  try {
+    await createDriverAccount({ name, pin, phone });
+    showToast(`Driver "${name}" created! Please sign in again.`, 'success');
+    closeModal('addDriverModal');
+    setTimeout(() => { window.location.href = '../login.html'; }, 1600);
+  } catch(e) {
+    errEl.textContent = e.message; errEl.style.display = 'block';
+  } finally { btn.disabled = false; btn.textContent = 'Create Driver'; }
+};
+
+loadDrivers();
+</script>
+</body>
+</html>
